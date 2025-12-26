@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>鹅鹅游戏</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f5f5;
+    margin: 0;
+    padding: 10px;
+}
+button {
+    padding: 6px 12px;
+    margin: 4px;
+    cursor: pointer;
+}
+.top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.section {
+    background: #fff;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 6px;
+}
+.cards, .identity-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.card {
+    width: 100px;
+    text-align: center;
+}
+.card img {
+    width: 100px;
+    height: 140px;
+    object-fit: cover;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+.selected {
+    outline: 3px solid red;
+}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+    <h2>鹅鹅身份游戏</h2>
+    <button onclick="resetGame()">重置游戏</button>
+</div>
+
+<div class="section">
+    <label>选择游戏人数（6-9）：</label>
+    <input type="number" id="playerCount" min="6" max="9" value="6">
+    <button onclick="startGame()">开始游戏</button>
+</div>
+
+<div class="section">
+    <h3>身份牌</h3>
+    <div class="identity-cards" id="identityArea"></div>
+</div>
+
+<div class="section">
+    <h3>卡牌区（85 抽 20，选 2 张）</h3>
+    <div class="cards" id="cardArea"></div>
+    <button onclick="finishSelect()">完成</button>
+    <button onclick="showAnswer()">显示答案</button>
+</div>
+
+<div class="section">
+    <h3>答案区</h3>
+    <div class="cards" id="answerArea"></div>
+</div>
+
+<script>
+// =======================
+// 在这里填入 cards 文件夹的 85 张图片名字
+// 例如：'abc.jpg', '卡牌1.jpg', 'x9dsa.jpg'
+const allCards = ['1111.jpg', '234.jpg', '2346.jpg', '345.jpg', 'row-1-column-1.jpg', 'row-1-column-11.jpg', 'row-1-column-112.jpg', 'row-1-column-1123.jpg', 'row-1-column-1234.jpg', 'row-1-column-1777.jpg', 'row-1-column-2.jpg', 'row-1-column-212.jpg', 'row-1-column-2123.jpg', 'row-1-column-22.jpg', 'row-1-column-2234.jpg', 'row-1-column-2777.jpg', 'row-1-column-3.jpg', 'row-1-column-312.jpg', 'row-1-column-3123.jpg', 'row-1-column-33.jpg', 'row-1-column-3777.jpg', 'row-1-column-4.jpg', 'row-1-column-412.jpg', 'row-1-column-4123.jpg', 'row-1-column-4234.jpg', 'row-1-column-44.jpg', 'row-1-column-4777.jpg', 'row-2-column-1.jpg', 'row-2-column-11.jpg', 'row-2-column-112.jpg', 'row-2-column-1123.jpg', 'row-2-column-1777.jpg', 'row-2-column-2.jpg', 'row-2-column-212.jpg', 'row-2-column-2123.jpg', 'row-2-column-22.jpg', 'row-2-column-277.jpg', 'row-2-column-3.jpg', 'row-2-column-312.jpg', 'row-2-column-3123.jpg', 'row-2-column-3234.jpg', 'row-2-column-33.jpg', 'row-2-column-3777.jpg', 'row-2-column-4.jpg', 'row-2-column-412.jpg', 'row-2-column-4345.jpg', 'row-2-column-44.jpg', 'row-2-column-4777.jpg', 'row-3-column-1.jpg', 'row-3-column-11.jpg', 'row-3-column-112.jpg', 'row-3-column-1345.jpg', 'row-3-column-177.jpg', 'row-3-column-2.jpg', 'row-3-column-212.jpg', 'row-3-column-22.jpg', 'row-3-column-2345.jpg', 'row-3-column-2777.jpg', 'row-3-column-312.jpg', 'row-3-column-33.jpg', 'row-3-column-3345.jpg', 'row-3-column-3777.jpg', 'row-3-column-4.jpg', 'row-3-column-412.jpg', 'row-3-column-4345.jpg', 'row-3-column-44.jpg', 'row-3-column-4777.jpg', 'row-4-column-11.jpg', 'row-4-column-112.jpg', 'row-4-column-1345.jpg', 'row-4-column-1777.jpg', 'row-4-column-2.jpg', 'row-4-column-212.jpg', 'row-4-column-22.jpg', 'row-4-column-2345.jpg', 'row-4-column-2777.jpg', 'row-4-column-3.jpg', 'row-4-column-33.jpg', 'row-4-column-3345.jpg', 'row-4-column-377.jpg', 'row-4-column-4.jpg', 'row-4-column-412.jpg', 'row-4-column-4345.jpg', 'row-4-column-44.jpg', 'row-4-column-4777.jpg'];
+
+let selectedCards = [];
+let answerCards = [];
+let selectLocked = false;
+
+function resetGame() {
+    location.reload();
+}
+
+// ===== 身份牌 =====
+function startGame() {
+    const count = parseInt(document.getElementById('playerCount').value);
+    if (count < 6 || count > 9) {
+        alert('人数必须在 6 到 9 之间');
+        return;
+    }
+
+    const identities = ['toue', 'ee'];
+    while (identities.length < count) identities.push('baie');
+    shuffle(identities);
+
+    const area = document.getElementById('identityArea');
+    area.innerHTML = '';
+
+    identities.forEach((id, index) => {
+        const div = document.createElement('div');
+        div.className = 'card';
+
+        const img = document.createElement('img');
+        img.src = 'back/back.jpg';
+        img.dataset.open = 'false';
+
+        const btn = document.createElement('button');
+        btn.innerText = '打开身份';
+
+        btn.onclick = () => {
+            if (img.dataset.open === 'false') {
+                img.src = `identity/${id}.jpg`;
+                img.dataset.open = 'true';
+                btn.innerText = '关闭牌';
+            } else {
+                img.src = 'back/back.jpg';
+                img.dataset.open = 'false';
+                btn.innerText = '打开身份';
+            }
+        };
+
+        div.appendChild(img);
+        div.appendChild(document.createTextNode(`编号 ${index + 1}`));
+        div.appendChild(document.createElement('br'));
+        div.appendChild(btn);
+        area.appendChild(div);
+    });
+
+    loadCards();
+}
+
+// ===== 卡牌逻辑 =====
+function loadCards() {
+    if (allCards.length < 20) {
+        alert('卡牌数量不足 20 张');
+        return;
+    }
+
+    const cards = [...allCards];
+    shuffle(cards);
+    const show = cards.slice(0, 20);
+
+    const area = document.getElementById('cardArea');
+    area.innerHTML = '';
+    selectedCards = [];
+    answerCards = [];
+    selectLocked = false;
+
+    show.forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'card';
+
+        const img = document.createElement('img');
+        img.src = `cards/${name}`;
+
+        img.onclick = () => {
+            if (selectLocked) return;
+
+            if (selectedCards.includes(name)) {
+                selectedCards = selectedCards.filter(n => n !== name);
+                div.classList.remove('selected');
+            } else {
+                if (selectedCards.length < 2) {
+                    selectedCards.push(name);
+                    div.classList.add('selected');
+                }
+            }
+        };
+
+        div.appendChild(img);
+        area.appendChild(div);
+    });
+}
+
+// ===== 完成选择 =====
+function finishSelect() {
+    if (selectedCards.length !== 2) {
+        alert('必须选择 2 张牌');
+        return;
+    }
+
+    answerCards = [...selectedCards];
+    selectLocked = true;
+
+    // 清除所有选中样式
+    document.querySelectorAll('.selected').forEach(el => {
+        el.classList.remove('selected');
+    });
+
+    alert('选择完成');
+}
+
+// ===== 显示答案 =====
+function showAnswer() {
+    if (answerCards.length !== 2) {
+        alert('还没有答案');
+        return;
+    }
+
+    const area = document.getElementById('answerArea');
+    area.innerHTML = '';
+
+    answerCards.forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'card';
+
+        const img = document.createElement('img');
+        img.src = `cards/${name}`;
+
+        div.appendChild(img);
+        area.appendChild(div);
+    });
+}
+
+// ===== 洗牌 =====
+function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+}
+</script>
+
+</body>
+</html>
